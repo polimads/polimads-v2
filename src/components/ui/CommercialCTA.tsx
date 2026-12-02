@@ -1,5 +1,6 @@
 import { ArrowUpRight } from "lucide-react";
-import type { ReactNode } from "react";
+import { useId } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { commercialContactHref } from "@/lib/site-config";
 
 type CommercialCTAProps = {
@@ -19,6 +20,8 @@ export function CommercialCTA({
   onClick,
   variant = "primary",
 }: CommercialCTAProps) {
+  const ctaId = useId();
+  const phase = [...ctaId].reduce((sum, character) => sum + character.charCodeAt(0), 0) % 10;
   const destination = href ?? commercialContactHref;
   const primary = variant === "primary";
   const width = compact ? "w-fit" : "w-full sm:w-fit";
@@ -28,7 +31,11 @@ export function CommercialCTA({
     : "border border-[#FF6518] bg-transparent text-[#FF6518] hover:bg-[#FF6518]/10";
   const classNames = `group inline-flex ${width} max-w-full items-center justify-between rounded-[3px] text-left font-semibold tracking-wide motion-safe:transition-[transform,background-color,box-shadow,color,border-color] motion-safe:duration-300 motion-safe:hover:-translate-y-0.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#FF6518] ${size} ${appearance} ${className}`;
   const arrow = primary ? (
-    <span aria-hidden="true" className={`cta-arrow ${compact ? "cta-arrow--compact" : ""}`}>
+    <span
+      aria-hidden="true"
+      className={`cta-arrow ${compact ? "cta-arrow--compact" : ""}`}
+      style={{ "--cta-wave-delay": `${phase * 0.29 - 2.61}s` } as CSSProperties}
+    >
       <ArrowUpRight
         size={compact ? 15 : 19}
         strokeWidth={2.1}

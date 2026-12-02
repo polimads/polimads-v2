@@ -25,6 +25,8 @@
 }
 
 .cta-arrow {
+  position: relative;
+  isolation: isolate;
   background-color: var(--cta-orb);
   color: #101010;
   width: 44px;
@@ -35,6 +37,50 @@
   justify-content: center;
   flex-shrink: 0;
   opacity: 1;
+  overflow: visible;
+}
+
+.cta-arrow::before,
+.cta-arrow::after {
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--cta-orb);
+  border-radius: inherit;
+  content: "";
+  opacity: 0;
+  pointer-events: none;
+  z-index: 0;
+  animation: cta-radial-wave 3s cubic-bezier(0.2, 0.7, 0.3, 1) infinite;
+}
+
+.cta-arrow::before {
+  animation-delay: var(--cta-wave-delay, 0s);
+}
+
+.cta-arrow::after {
+  animation-delay: calc(var(--cta-wave-delay, 0s) + 350ms);
+}
+
+.cta-arrow svg {
+  position: relative;
+  z-index: 1;
+}
+
+@keyframes cta-radial-wave {
+  0% {
+    opacity: 0.95;
+    transform: scale(1);
+  }
+
+  55% {
+    opacity: 0;
+    transform: scale(2);
+  }
+
+  100% {
+    opacity: 0;
+    transform: scale(2);
+  }
 }
 
 .cta-arrow--compact {
@@ -69,5 +115,10 @@ body {
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+
+  .cta-arrow::before,
+  .cta-arrow::after {
+    animation: none;
   }
 }
