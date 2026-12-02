@@ -1,0 +1,38 @@
+export const liveShopPillars = [
+  {
+    id: "planejamento", label: "Planejamento",
+    title: "Toda live precisa de um objetivo comercial.",
+    description: "Selecionamos os produtos, definimos prioridades comerciais e orientamos a preparação da ação.",
+    impact: "Melhor aproveitamento do estoque e das oportunidades de venda.",
+    screenLabel: "Estratégia comercial",
+    screenTitle: "Coleção selecionada",
+    screenDescription: "Produtos alinhados ao objetivo da ação.",
+  },
+  {
+    id: "precificacao", label: "Precificação",
+    title: "Uma boa oferta precisa fazer sentido financeiramente.",
+    description: "Orientamos a construção de ofertas, combinações e condições comerciais considerando as margens dos produtos.",
+    impact: "Oportunidades de venda sem comprometer desnecessariamente a margem.",
+    screenLabel: "Oferta estratégica",
+    screenTitle: "Condição comercial",
+    screenDescription: "Preço, margem e oportunidade de compra.",
+  },
+  {
+    id: "comunicacao", label: "Comunicação",
+    title: "Apresentar um produto é diferente de vender.",
+    description: "Direcionamos os argumentos comerciais, a demonstração das peças e os estímulos à decisão de compra.",
+    impact: "Maior potencial de transformar interesse em pedidos.",
+    screenLabel: "Comunicação de venda",
+    screenTitle: "Demonstração da peça",
+    screenDescription: "Caimento, detalhes e diferenciais.",
+  },
+  {
+    id: "estrutura", label: "Estrutura",
+    title: "Cada momento da live tem uma função.",
+    description: "Organizamos a sequência de apresentação, o ritmo, as ofertas e os momentos de interação com a audiência.",
+    impact: "Melhor aproveitamento do tempo e da atenção do público.",
+    screenLabel: "Dinâmica da live",
+    screenTitle: "Próximo destaque",
+    screenDescription: "Apresentação organizada por prioridades.",
+  },
+] as const;
