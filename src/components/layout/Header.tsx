@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { contactHref, navigation } from "@/config/navigation";
+import { AnimatedBrandLogo } from "@/components/brand/AnimatedBrandLogo";
 import { ButtonLink } from "@/components/ui/ButtonLink";
 
 export function Header() {
@@ -49,13 +50,10 @@ export function Header() {
         <Link
           href="/"
           prefetch={false}
-          className="flex items-center gap-2.5 text-foreground"
+          className="flex items-center text-foreground"
           onClick={closeMenu}
         >
-          <span className="block h-4 w-[3px] bg-accent" aria-hidden />
-          <span className="font-display text-[1.15rem] font-semibold tracking-[-0.04em]">
-            Polimads
-          </span>
+          <AnimatedBrandLogo />
         </Link>
 
         <nav className="hidden items-center gap-9 lg:flex" aria-label="Principal">
@@ -74,7 +72,7 @@ export function Header() {
 
         <div className="flex items-center gap-2">
           <div className="hidden lg:block">
-            <ButtonLink href={contactHref} compact className="w-auto">
+            <ButtonLink href={contactHref} size="compact" className="w-auto">
               Vamos conversar
             </ButtonLink>
           </div>
@@ -118,7 +116,7 @@ export function Header() {
               <ButtonLink
                 href={contactHref}
                 onClick={closeMenu}
-                compact
+                size="compact"
                 className="my-4 w-full sm:w-full"
               >
                 Vamos conversar

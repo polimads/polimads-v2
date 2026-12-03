@@ -22,7 +22,7 @@ export function ServicePageHero({ category, title, highlight, description, cta, 
           </h1>
           <p className="mt-4 max-w-[40rem] leading-relaxed text-muted sm:text-[1.0625rem]">{description}</p>
           <div className="mt-6">
-            <ButtonLink href={cta.href}>
+            <ButtonLink href={cta.href} size="large">
               {cta.label}
             </ButtonLink>
           </div>

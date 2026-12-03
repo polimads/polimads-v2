@@ -38,7 +38,7 @@ export function Footer() {
           </nav>
           <div className="scroll-mt-20">
             <h2 className="font-display text-base font-semibold">Conecte-se</h2>
-            <CommercialCTA variant="secondary" className="mt-3">Ver canais de contato</CommercialCTA>
+            <CommercialCTA className="mt-3">Ver canais de contato</CommercialCTA>
             <ul id={contactChannelsId} tabIndex={-1} className="mt-3 scroll-mt-20">
               {contactChannels.map(({ href, name }) => href && <li key={name}><a href={href} className={linkStyle}>{name}</a></li>)}
             </ul>

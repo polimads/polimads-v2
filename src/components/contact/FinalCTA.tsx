@@ -22,7 +22,7 @@ export function FinalCTA() {
               <p className="mt-5 max-w-[39rem] leading-relaxed text-[#404040] sm:text-[1.0625rem]">
                 Vamos entender o momento do seu negócio, identificar suas oportunidades e construir uma estratégia para uma operação digital mais eficiente, competitiva e rentável.
               </p>
-              <CommercialCTA className="mt-6">Ver canais de contato</CommercialCTA>
+              <CommercialCTA size="large" className="mt-6">Ver canais de contato</CommercialCTA>
             </div>
             <GrowthIllustration />
           </div>

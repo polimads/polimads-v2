@@ -1,32 +1,54 @@
 export type Brand = {
   id: string;
   name: string;
-  mediaType: "instagram" | "video";
   instagramPost?: `https://www.instagram.com/p/${string}/`;
-  logo?: `/brands/logos/${string}`;
-  image?: `/brands/images/${string}`;
-  poster?: `/brands/images/${string}`;
-  video?: `/brands/videos/${string}`;
+  instagramProfile?: `https://www.instagram.com/${string}/`;
+  poster: `/brands/images/${string}`;
+  video?: `/videos/${string}`;
   objectPosition?: string;
-  website?: string;
   enabled: boolean;
 };
 
-const posts = [
-  ["loja-tres-marias", "Loja Três Marias", "DdCAexAu6PE", "tres-marias"],
-  ["acho-chic-e-niah", "Acho Chic e Niah", "Dav1TGSBgtC", "acho-chic-niah"],
-  ["beetop", "Beetop", "DgLwE5BDodo", "beetop"],
-  ["be-unique-beauty", "Be Unique Beauty", "DfhnUbkRQjd", "be-unique"],
-  ["terzzar", "Terzzar", "DgF0GVTx8Gx", "terzzar"],
-  ["luvara", "Luvara", "DexvMVDsbKz", "luvara"],
-] as const;
-
-export const brands: readonly Brand[] = posts.map(([id, name, shortcode, cover], index) => ({
-  id,
-  name,
-  mediaType: "instagram",
-  instagramPost: `https://www.instagram.com/p/${shortcode}/`,
-  video: `/brands/videos/marca-0${index + 1}.mp4`,
-  poster: `/brands/images/${cover}.webp`,
-  enabled: true,
-}));
+/** Central source for the order, locally hosted media, and original public posts. */
+export const brands: readonly Brand[] = [
+  {
+    id: "acho-chic",
+    name: "Acho Chic",
+    instagramPost: "https://www.instagram.com/p/Dav1TGSBgtC/",
+    poster: "/brands/images/acho-chic-niah.webp",
+    video: "/videos/acho-chic.mp4",
+    enabled: true,
+  },
+  {
+    id: "be-unique-beauty",
+    name: "Be Unique Beauty",
+    instagramPost: "https://www.instagram.com/p/DfhnUbkRQjd/",
+    poster: "/brands/images/be-unique.webp",
+    video: "/videos/be_unique.mp4",
+    enabled: true,
+  },
+  {
+    id: "beetoop",
+    name: "Beetoop",
+    instagramPost: "https://www.instagram.com/p/DgLwE5BDodo/",
+    poster: "/brands/images/beetop.webp",
+    video: "/videos/beetoop.mp4",
+    enabled: true,
+  },
+  {
+    id: "luvara",
+    name: "Luvara",
+    instagramPost: "https://www.instagram.com/p/DexvMVDsbKz/",
+    poster: "/brands/images/luvara.webp",
+    video: "/videos/luvara.mp4",
+    enabled: true,
+  },
+  {
+    id: "terzzar",
+    name: "Terzzar",
+    instagramPost: "https://www.instagram.com/p/DgF0GVTx8Gx/",
+    poster: "/brands/images/terzzar.webp",
+    video: "/videos/terzzar.mp4",
+    enabled: true,
+  },
+];

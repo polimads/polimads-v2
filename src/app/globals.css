@@ -5,7 +5,7 @@
   --background-secondary: #141414;
   --surface: #202020;
   --accent: #ff6518;
-  --cta-orb: #c5f451;
+  --cta-orb: #32703c;
   --foreground: #f5f5f5;
   --muted: #bbbbbb;
   --line: #303030;
@@ -27,8 +27,8 @@
 .cta-arrow {
   position: relative;
   isolation: isolate;
-  background-color: var(--cta-orb);
-  color: #101010;
+  background-color: #32703c;
+  color: #ffffff;
   width: 44px;
   height: 44px;
   border-radius: 50%;
@@ -44,7 +44,7 @@
 .cta-arrow::after {
   position: absolute;
   inset: 0;
-  border: 2px solid var(--cta-orb);
+  border: 2px solid #32703c;
   border-radius: inherit;
   content: "";
   opacity: 0;
@@ -88,8 +88,83 @@
   height: 32px;
 }
 
+.cta-arrow--large {
+  width: 49px;
+  height: 49px;
+}
+
 .cta-arrow svg {
-  color: #101010;
+  color: #ffffff;
+}
+
+.commercial-cta-capsule,
+.commercial-cta-capsule .cta-arrow {
+  overflow: visible;
+}
+
+@media (max-width: 639px) {
+  .solutions-carousel {
+    display: flex;
+    width: 100%;
+    align-items: stretch;
+    column-gap: 1.25rem;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+  }
+
+  .solutions-carousel::-webkit-scrollbar {
+    display: none;
+  }
+
+  .solutions-carousel > [data-solution-node] {
+    flex: 0 0 85%;
+    min-height: 31rem;
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .solutions-carousel {
+    scroll-behavior: auto !important;
+  }
+
+  .solutions-carousel-control,
+  .solutions-carousel-indicator {
+    transition: none !important;
+  }
+}
+
+.home-hero-main[data-opening="true"] .hero-copy-reveal {
+  opacity: 0;
+  filter: blur(4px);
+  transform: translateY(15px);
+  animation: home-hero-reveal 650ms cubic-bezier(0.16, 1, 0.3, 1) var(--reveal-delay, 0.93s) both;
+  will-change: opacity, filter, transform;
+}
+
+@keyframes home-hero-reveal {
+  to {
+    opacity: 1;
+    filter: blur(0);
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .brand-energy-point {
+    display: none;
+  }
+
+  .home-hero-main[data-opening="true"] .hero-copy-reveal {
+    animation: none;
+    opacity: 1;
+    filter: none;
+    transform: none;
+    will-change: auto;
+  }
 }
 
 html {

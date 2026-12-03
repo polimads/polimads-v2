@@ -1,84 +1,24 @@
 "use client";
 
 import Image from "next/image";
-import { ChevronLeft, ChevronRight } from "lucide-react";
-import Script from "next/script";
-import { flushSync } from "react-dom";
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type RefObject } from "react";
-import { InstagramEmbed, processInstagramEmbeds } from "./InstagramEmbed";
+import { ChevronLeft, ChevronRight, Pause, Play, Volume2, VolumeX } from "lucide-react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent, type VideoHTMLAttributes } from "react";
 import type { Brand } from "./brands";
 
-type GalleryBrand = Pick<Brand, "id" | "name" | "mediaType" | "instagramPost" | "objectPosition" | "poster" | "video">;
+type GalleryBrand = Pick<Brand, "id" | "name" | "instagramPost" | "instagramProfile" | "objectPosition" | "poster" | "video">;
 type Drag = { id: number; x: number; y: number; origin: number; moving: boolean };
 const wrap = (value: number, period: number) => ((value % period) + period) % period;
+const findPlayer = (root: HTMLDivElement | null, brandId: string) =>
+  Array.from(root?.querySelectorAll<HTMLVideoElement>("video[data-brand-video]") ?? []).find((player) => player.dataset.brandVideo === brandId);
 
-function BrandCover({ brand }: { brand: GalleryBrand }) {
-  const [posterFailed, setPosterFailed] = useState(false);
-  return (
-    <div aria-hidden="true" data-brand-cover className="pointer-events-none relative z-10 col-start-1 row-start-1 aspect-[var(--brand-media-ratio,0.8)] self-start overflow-hidden rounded-[2px] bg-[#242220] peer-data-[ready=true]:opacity-0 motion-safe:peer-data-[ready=true]:transition-opacity">
-      {brand.poster && !posterFailed ? (
-        <Image src={brand.poster} alt="" fill sizes="(min-width: 1024px) 28vw, (min-width: 768px) 31vw, 70vw" loading="eager" className="object-cover" style={{ objectPosition: brand.objectPosition }} draggable={false} onError={() => setPosterFailed(true)} />
-      ) : (
-        <span className="absolute inset-0 grid place-items-center px-4 text-center text-xs text-muted">Capa indisponível</span>
-      )}
-    </div>
-  );
-}
-
-function BrandFilm({ brand, video }: { brand: GalleryBrand; video: RefObject<HTMLVideoElement | null> }) {
-  const [playing, setPlaying] = useState(false);
-  const source = brand.video;
-
-  useLayoutEffect(() => {
+function ManagedVideo({ brandId, onRelease, ...props }: VideoHTMLAttributes<HTMLVideoElement> & { brandId: string; onRelease: (brandId: string) => void }) {
+  const video = useRef<HTMLVideoElement>(null);
+  useEffect(() => () => {
     const player = video.current;
-    if (!player || !source) return;
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
-    let visible = false;
-    let revision = 0;
-
-    const sync = () => {
-      const request = ++revision;
-      if (reduced.matches || !visible || document.hidden) {
-        player.pause();
-        setPlaying(false);
-        return;
-      }
-      if (!player.hasAttribute("src")) player.src = source;
-      void player.play().then(() => {
-        if (request === revision) setPlaying(true);
-      }).catch(() => {
-        if (request === revision) setPlaying(false);
-      });
-    };
-
-    const observer = new IntersectionObserver(([entry]) => {
-      visible = entry.isIntersecting && entry.intersectionRatio >= 0.12;
-      sync();
-    }, { threshold: 0.12 });
-    observer.observe(player);
-    reduced.addEventListener("change", sync);
-    document.addEventListener("visibilitychange", sync);
-    return () => {
-      revision++;
-      observer.disconnect();
-      reduced.removeEventListener("change", sync);
-      document.removeEventListener("visibilitychange", sync);
-      player.pause();
-      player.removeAttribute("src");
-      player.load();
-    };
-  }, [source, video]);
-
-  return (
-    <div data-ready={playing} className="peer relative col-start-1 row-start-1 overflow-hidden rounded-[2px]">
-      {source && (
-        <video ref={video} muted loop playsInline preload="none" aria-hidden="true"
-          className="absolute inset-0 size-full object-cover"
-          style={{ objectPosition: brand.objectPosition }} onError={() => setPlaying(false)}
-        />
-      )}
-    </div>
-  );
+    player?.pause();
+    onRelease(brandId);
+  }, [brandId, onRelease]);
+  return <video ref={video} {...props} />;
 }
 
 export function BrandCarousel({ brands }: { brands: readonly GalleryBrand[] }) {
@@ -86,40 +26,47 @@ export function BrandCarousel({ brands }: { brands: readonly GalleryBrand[] }) {
   const carousel = useRef<HTMLDivElement>(null);
   const viewport = useRef<HTMLDivElement>(null);
   const track = useRef<HTMLUListElement>(null);
-  const video = useRef<HTMLVideoElement>(null);
+  const progress = useRef(new Map<string, HTMLSpanElement>());
   const offset = useRef(0);
   const step = useRef(0);
   const inset = useRef(0);
   const drag = useRef<Drag | null>(null);
   const target = useRef<number | null>(null);
+  const pendingReset = useRef<string | null>(null);
   const animation = useRef(0);
-  const [active, setActive] = useState<number | null>(0);
-  const [mediaRatio, setMediaRatio] = useState(0.8);
   const suppressClick = useRef(false);
+  const [active, setActive] = useState(() => Math.max(0, brands.findIndex((brand) => brand.video)));
+  const [near, setNear] = useState(false);
   const [visible, setVisible] = useState(false);
-  const [paused, setPaused] = useState(false);
-  const [hovered, setHovered] = useState(false);
-  const [focused, setFocused] = useState(false);
-  const [dragging, setDragging] = useState(false);
   const [pageVisible, setPageVisible] = useState(true);
   const [reduced, setReduced] = useState(false);
-  const [touchOnly, setTouchOnly] = useState(false);
-  const [autoRequested, setAutoRequested] = useState(false);
-  const [instagramRequested, setInstagramRequested] = useState(false);
-  const [instagramFailed, setInstagramFailed] = useState(false);
-  const requestInstagram = useCallback(() => setInstagramRequested(true), []);
+  const [manualPaused, setManualPaused] = useState(false);
+  const [manualPlay, setManualPlay] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const [soundEnabled, setSoundEnabled] = useState(false);
+  const [readyIds, setReadyIds] = useState<Set<string>>(() => new Set());
   const count = brands.length;
-  const loop = count >= 6;
-  const userPaused = paused || (touchOnly && !autoRequested && brands.some(({ mediaType }) => mediaType === "instagram"));
-
-  const stopPlayback = useCallback(() => {
-    video.current?.pause();
-    flushSync(() => setActive(null));
+  const videoBrands = useMemo(() => brands.filter((brand) => Boolean(brand.video)), [brands]);
+  const current = brands[active];
+  const activeVideo = current?.video ? current : undefined;
+  const activeVideoId = activeVideo?.id;
+  const videoCenter = activeVideo
+    ? videoBrands.findIndex((brand) => brand.id === activeVideo.id)
+    : Math.max(0, videoBrands.findIndex((brand) => brands.indexOf(brand) > active));
+  const preloadIds = useMemo(() => {
+    if (!videoBrands.length || !near) return new Set<string>();
+    const center = videoCenter < 0 ? 0 : videoCenter;
+    return new Set([-1, 0, 1].map((delta) => videoBrands[wrap(center + delta, videoBrands.length)].id));
+  }, [near, videoBrands, videoCenter]);
+  const releaseReady = useCallback((brandId: string) => {
+    setReadyIds((items) => {
+      if (!items.has(brandId)) return items;
+      const next = new Set(items);
+      next.delete(brandId);
+      return next;
+    });
   }, []);
-
-  const measureMedia = useCallback((ratio: number) => {
-    setMediaRatio((current) => Math.abs(ratio - current) < 0.005 ? current : ratio);
-  }, []);
+  const markReady = useCallback((brandId: string) => setReadyIds((items) => new Set(items).add(brandId)), []);
 
   const place = useCallback((list: HTMLUListElement) => {
     if (!step.current) return;
@@ -130,16 +77,16 @@ export function BrandCarousel({ brands }: { brands: readonly GalleryBrand[] }) {
       const x = inset.current + wrap(index * step.current - offset.current - inset.current + period / 2, period) - period / 2;
       if (!(tile instanceof HTMLElement)) return;
       const distance = Math.abs(x + width / 2 - center) / step.current;
-      const near = Math.min(1, distance);
-      const far = Math.min(1, Math.max(0, distance - 1));
-      const scale = 1.2 - near * 0.25 - far * 0.08;
+      const scale = distance < 0.5 ? 1 : distance < 1.5 ? 0.91 : 0.76;
       const edge = (width - width * scale) / 2;
+      const opacity = distance < 0.5 ? 1 : distance < 1.5 ? 0.7 : 0.4;
       tile.style.setProperty("--brand-x", `${x}px`);
       tile.style.setProperty("--brand-scale", String(scale));
+      tile.style.setProperty("--brand-opacity", String(opacity));
       tile.style.setProperty("--brand-z", String(400 - Math.round(distance * 100)));
-      tile.style.setProperty("--brand-depth", `${-64 * near - 48 * far}px`);
-      tile.style.setProperty("--brand-drop", `${24 * near + 12 * far}px`);
-      tile.style.setProperty("--brand-shadow", String(0.06 + 0.18 * (1 - near) ** 2));
+      tile.style.setProperty("--brand-depth", `${-64 * Math.min(1, distance) - 48 * Math.min(1, Math.max(0, distance - 1))}px`);
+      tile.style.setProperty("--brand-drop", `${24 * Math.min(1, distance) + 12 * Math.min(1, Math.max(0, distance - 1))}px`);
+      tile.style.setProperty("--brand-shadow", String(0.04 + 0.16 * Math.max(0, 1 - distance) ** 2));
       tile.toggleAttribute("inert", x + width - edge <= 0 || x + edge >= list.clientWidth);
     });
   }, [count]);
@@ -147,7 +94,7 @@ export function BrandCarousel({ brands }: { brands: readonly GalleryBrand[] }) {
   useLayoutEffect(() => {
     const element = viewport.current;
     const list = track.current;
-    if (!loop || !element || !list) return;
+    if (!element || !list || count < 2) return;
     const measure = () => {
       const tile = list.firstElementChild;
       if (!(tile instanceof HTMLElement)) return;
@@ -155,20 +102,17 @@ export function BrandCarousel({ brands }: { brands: readonly GalleryBrand[] }) {
       if (!width) return;
       const nextStep = width * 0.94;
       const nextInset = (element.clientWidth - width) / 2;
-      const tallest = Math.max(...Array.from(list.children, (card) => (card as HTMLElement).offsetHeight));
-      list.style.setProperty("--cover-space", `${Math.ceil(tallest * 0.2) + 24}px`);
       if (step.current === nextStep && inset.current === nextInset) return;
       offset.current = step.current
         ? (offset.current + inset.current) / step.current * nextStep - nextInset
-        : -nextInset;
+        : active * nextStep - nextInset;
       step.current = nextStep;
       inset.current = nextInset;
       if (target.current !== null) {
         cancelAnimationFrame(animation.current);
         offset.current = nextStep * Math.round((offset.current + nextInset) / nextStep) - nextInset;
         target.current = null;
-        const index = wrap(Math.round((offset.current + nextInset) / nextStep), count);
-        requestAnimationFrame(() => setActive(index));
+        setActive(wrap(Math.round((offset.current + nextInset) / nextStep), count));
       }
       place(list);
     };
@@ -177,251 +121,246 @@ export function BrandCarousel({ brands }: { brands: readonly GalleryBrand[] }) {
     resize.observe(element);
     for (const tile of list.children) resize.observe(tile);
     return () => resize.disconnect();
-  }, [count, loop, place]);
+  }, [active, count, place]);
 
   useEffect(() => {
     const element = viewport.current;
-    if (!element || !loop) return;
-    const observer = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting && entry.intersectionRatio >= 0.2), { threshold: 0.2 });
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [loop]);
+    if (!element) return;
+    const nearObserver = new IntersectionObserver(([entry]) => setNear(entry.isIntersecting), { rootMargin: "550px 0px", threshold: 0 });
+    const visibleObserver = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting && entry.intersectionRatio >= 0.15), { threshold: [0, 0.15] });
+    nearObserver.observe(element);
+    visibleObserver.observe(element);
+    return () => { nearObserver.disconnect(); visibleObserver.disconnect(); };
+  }, []);
 
   useEffect(() => {
-    const element = viewport.current;
-    if (!element || !loop) return;
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const coarse = window.matchMedia("(hover: none) and (pointer: coarse)");
-    const syncPreferences = () => {
-      setReduced(motion.matches);
-      setTouchOnly(coarse.matches);
-    };
+    const sync = () => setReduced(motion.matches);
+    sync();
     const syncPage = () => setPageVisible(!document.hidden);
-    let focusCheck = 0;
-    const checkFrameFocus = () => {
-      window.clearTimeout(focusCheck);
-      focusCheck = window.setTimeout(() => {
-        if (document.activeElement instanceof HTMLIFrameElement && element.contains(document.activeElement)) setPaused(true);
-      }, 0);
-    };
-    const initial = requestAnimationFrame(() => { syncPreferences(); syncPage(); });
-    motion.addEventListener("change", syncPreferences);
-    coarse.addEventListener("change", syncPreferences);
+    syncPage();
+    motion.addEventListener("change", sync);
     document.addEventListener("visibilitychange", syncPage);
-    window.addEventListener("blur", checkFrameFocus);
-    return () => {
-      cancelAnimationFrame(initial);
-      cancelAnimationFrame(animation.current);
-      window.clearTimeout(focusCheck);
-      motion.removeEventListener("change", syncPreferences);
-      coarse.removeEventListener("change", syncPreferences);
-      document.removeEventListener("visibilitychange", syncPage);
-      window.removeEventListener("blur", checkFrameFocus);
-    };
-  }, [loop]);
+    return () => { motion.removeEventListener("change", sync); document.removeEventListener("visibilitychange", syncPage); };
+  }, []);
 
-  const moveTo = useCallback((next: number) => {
+  useEffect(() => {
+    const availablePlayers = Array.from(viewport.current?.querySelectorAll<HTMLVideoElement>("video[data-brand-video]") ?? []);
+    for (const player of availablePlayers) {
+      const videoId = player.dataset.brandVideo;
+      if (videoId !== activeVideoId) {
+        player.pause();
+        player.muted = true;
+      } else {
+        player.muted = !soundEnabled;
+      }
+    }
+    const player = activeVideoId ? findPlayer(viewport.current, activeVideoId) : undefined;
+    if (player && pendingReset.current === activeVideoId && player.readyState >= 1) {
+      player.currentTime = 0;
+      pendingReset.current = null;
+    }
+    const shouldPlay = Boolean(player && near && visible && pageVisible && !manualPaused && (!reduced || manualPlay));
+    if (!player || !shouldPlay) {
+      player?.pause();
+      setPlaying(false);
+      return;
+    }
+    let cancelled = false;
+    player.muted = !soundEnabled;
+    player.playsInline = true;
+    void player.play().catch(() => {
+      if (!cancelled) {
+        setPlaying(false);
+        if (soundEnabled) setSoundEnabled(false);
+        else setManualPaused(true);
+      }
+    });
+    return () => { cancelled = true; };
+  }, [activeVideoId, manualPaused, manualPlay, near, pageVisible, preloadIds, reduced, soundEnabled, visible]);
+
+  const moveToIndex = useCallback((index: number, resume = true) => {
     const list = track.current;
-    if (!list || !step.current) return;
+    if (!list || !step.current) { setActive(wrap(index, count)); return; }
+    const targetBrand = brands[wrap(index, count)];
+    pendingReset.current = targetBrand?.video ? targetBrand.id : null;
+    if (targetBrand?.video) {
+      const meter = progress.current.get(targetBrand.id);
+      if (meter) meter.style.width = "0%";
+    }
     cancelAnimationFrame(animation.current);
-    stopPlayback();
+    findPlayer(viewport.current, activeVideoId ?? "")?.pause();
+    setPlaying(false);
+    if (resume) { setManualPaused(false); setManualPlay(false); }
+    const currentPosition = (offset.current + inset.current) / step.current;
+    const relative = wrap(index - currentPosition + count / 2, count) - count / 2;
+    const next = Math.round(currentPosition + relative) * step.current - inset.current;
     target.current = next;
     const from = offset.current;
     const finish = () => {
-      const index = wrap(Math.round((next + inset.current) / step.current), count);
-      offset.current = index * step.current - inset.current;
+      const selected = wrap(Math.round((next + inset.current) / step.current), count);
+      offset.current = selected * step.current - inset.current;
       target.current = null;
       place(list);
-      setActive(index);
-      setFocused(carousel.current?.matches(":focus-within") ?? false);
+      setActive(selected);
     };
-    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
-    if (motion.matches || Math.abs(next - from) < 0.1) {
-      finish();
-      return;
-    }
+    if (reduced || Math.abs(next - from) < 0.1) { finish(); return; }
     const started = performance.now();
     const tick = (now: number) => {
-      const t = Math.min(1, (now - started) / 820);
-      if (t >= 1 || motion.matches || document.hidden) {
-        finish();
-        return;
-      }
+      const t = Math.min(1, (now - started) / 650);
+      if (t >= 1 || document.hidden) { finish(); return; }
       offset.current = from + (next - from) * (t * t * (3 - 2 * t));
       place(list);
       animation.current = requestAnimationFrame(tick);
     };
     animation.current = requestAnimationFrame(tick);
-  }, [count, place, stopPlayback]);
+  }, [activeVideoId, brands, count, place, reduced]);
 
-  useEffect(() => {
-    const element = viewport.current;
-    if (!element || !loop || active === null || userPaused || reduced || hovered || focused || dragging || !pageVisible || !visible) return;
-    const timer = window.setTimeout(() => {
-      if (element.matches(":focus-within")) {
-        if (document.activeElement instanceof HTMLIFrameElement) setPaused(true);
-        return;
-      }
-      moveTo(offset.current + step.current);
-    }, 6000);
-    return () => window.clearTimeout(timer);
-  }, [active, dragging, focused, hovered, loop, moveTo, pageVisible, reduced, userPaused, visible]);
+  useEffect(() => () => {
+    cancelAnimationFrame(animation.current);
+    for (const player of viewport.current?.querySelectorAll<HTMLVideoElement>("video[data-brand-video]") ?? []) player.pause();
+  }, []);
 
-  function move(direction: number) {
-    setPaused(true);
-    moveTo((target.current ?? offset.current) + step.current * direction);
-  }
+  const onEnded = useCallback(() => {
+    if (!activeVideoId || !videoBrands.length) return;
+    const nextIndex = wrap(videoBrands.findIndex((brand) => brand.id === activeVideoId) + 1, videoBrands.length);
+    if (nextIndex === 0) for (const meter of progress.current.values()) meter.style.width = "0%";
+    moveToIndex(brands.indexOf(videoBrands[nextIndex]));
+  }, [activeVideoId, brands, moveToIndex, videoBrands]);
 
-  function select(index: number) {
-    setPaused(true);
-    const current = (offset.current + inset.current) / step.current;
-    const relative = wrap(index - current + count / 2, count) - count / 2;
-    moveTo(Math.round(current + relative) * step.current - inset.current);
-  }
+  const move = (direction: number) => moveToIndex(active + direction);
+  const select = (index: number) => moveToIndex(index);
+  const playPause = () => {
+    if (playing) { setManualPaused(true); setManualPlay(false); }
+    else { setManualPaused(false); setManualPlay(true); }
+  };
 
   function pointerDown(event: PointerEvent<HTMLDivElement>) {
-    if (!loop || !event.isPrimary || event.button !== 0) return;
-    if (event.target instanceof Element && event.target.closest("a, button:not([data-cover-select])")) return;
+    if (!event.isPrimary || event.button !== 0) return;
+    if (event.target instanceof Element && event.target.closest("a, button:not([data-cover-select]):not([data-cover-play])")) return;
     suppressClick.current = false;
-    setPaused(true);
     drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, origin: offset.current, moving: false };
-    setDragging(true);
   }
 
   function pointerMove(event: PointerEvent<HTMLDivElement>) {
-    const current = drag.current;
+    const currentDrag = drag.current;
     const list = track.current;
-    if (!current || !list || current.id !== event.pointerId) return;
-    const distance = event.clientX - current.x;
-    if (!current.moving) {
-      if (Math.abs(distance) < 7 || Math.abs(distance) <= Math.abs(event.clientY - current.y)) return;
-      cancelAnimationFrame(animation.current);
-      target.current = null;
-      current.origin = offset.current;
-      current.moving = true;
+    if (!currentDrag || !list || currentDrag.id !== event.pointerId) return;
+    const distance = event.clientX - currentDrag.x;
+    if (!currentDrag.moving) {
+      if (Math.abs(distance) < 7 || Math.abs(distance) <= Math.abs(event.clientY - currentDrag.y)) return;
+      currentDrag.moving = true;
       suppressClick.current = true;
-      stopPlayback();
+      findPlayer(viewport.current, activeVideoId ?? "")?.pause();
+      setPlaying(false);
       event.currentTarget.setPointerCapture(event.pointerId);
     }
-    offset.current = current.origin - Math.max(-step.current, Math.min(step.current, distance));
+    offset.current = currentDrag.origin - Math.max(-step.current, Math.min(step.current, distance));
     place(list);
   }
 
   function pointerEnd(event: PointerEvent<HTMLDivElement>, cancelled = false) {
-    const current = drag.current;
-    if (!current || current.id !== event.pointerId) return;
+    const currentDrag = drag.current;
+    if (!currentDrag || currentDrag.id !== event.pointerId) return;
     drag.current = null;
-    setDragging(false);
-    if (!current.moving) return;
-    const distance = event.clientX - current.x;
+    if (!currentDrag.moving) return;
+    const distance = event.clientX - currentDrag.x;
     const advance = !cancelled && Math.abs(distance) >= Math.min(64, step.current * 0.23);
-    const origin = Math.round((current.origin + inset.current) / step.current);
-    moveTo((origin - (advance ? Math.sign(distance) : 0)) * step.current - inset.current);
+    const origin = Math.round((currentDrag.origin + inset.current) / step.current);
+    moveToIndex(origin - (advance ? Math.sign(distance) : 0));
   }
 
   if (!count) return null;
 
   return (
-    <div ref={carousel} className="group/coverflow relative"
-      onPointerEnter={(event) => { if (event.pointerType === "mouse") setHovered(true); }}
-      onPointerLeave={(event) => { if (event.pointerType === "mouse") setHovered(false); }}
-      onPointerOver={(event) => { if (event.target instanceof HTMLIFrameElement) setPaused(true); }}
-      onFocusCapture={() => setFocused(true)}
-      onBlurCapture={(event) => {
-        if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setFocused(false);
-      }}
-    >
-      {instagramRequested && (
-        <Script id="polimads-instagram-embed" src="https://www.instagram.com/embed.js" strategy="afterInteractive"
-          onReady={processInstagramEmbeds} onError={() => setInstagramFailed(true)}
-        />
-      )}
-      {(loop || brands.some(({ video }) => video)) && (
-        <button type="button" aria-controls={id} onClick={() => { setPaused(!userPaused); setAutoRequested(true); }}
-          className="sr-only focus:not-sr-only focus:absolute focus:top-0 focus:left-1/2 focus:z-[500] focus:-translate-x-1/2 focus:bg-[#191919] focus:px-4 focus:py-3"
-        >
-          {userPaused ? "Retomar carrossel de marcas" : "Pausar carrossel de marcas"}
-        </button>
-      )}
-      {loop && (
-        <div className="pointer-events-none absolute inset-x-1 top-1/2 z-[450] flex -translate-y-1/2 justify-between md:inset-x-5">
-          {([-1, 1] as const).map((direction) => {
-            const Icon = direction === -1 ? ChevronLeft : ChevronRight;
-            return (
-              <button key={direction} type="button" aria-controls={id}
-                aria-label={direction === -1 ? "Marca anterior" : "Próxima marca"}
-                onClick={() => move(direction)}
-                className="pointer-events-auto grid size-11 cursor-pointer place-items-center rounded-full border border-white/25 bg-black/65 text-white opacity-85 group-hover/coverflow:opacity-100 hover:bg-black/90 focus-visible:opacity-100 md:opacity-65 motion-safe:transition"
-              >
-                <Icon size={20} strokeWidth={1.5} aria-hidden="true" />
-              </button>
-            );
-          })}
-        </div>
-      )}
+    <div ref={carousel} className="group/coverflow relative [container-type:inline-size]">
+      <div className="pointer-events-none absolute inset-x-1 top-[53%] z-[450] flex -translate-y-1/2 justify-between md:inset-x-5">
+        {([-1, 1] as const).map((direction) => {
+          const Icon = direction === -1 ? ChevronLeft : ChevronRight;
+          return <button key={direction} type="button" aria-label={direction === -1 ? "Marca anterior" : "Próxima marca"} onClick={() => move(direction)}
+            className="pointer-events-auto grid size-11 cursor-pointer place-items-center rounded-full border border-[#d9d9d9] bg-white text-[#101010] shadow-sm hover:bg-[#f7f7f7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ff6518] motion-safe:transition">
+            <Icon size={20} strokeWidth={1.6} aria-hidden="true" />
+          </button>;
+        })}
+      </div>
       <div className="[container-type:inline-size]">
-        <div id={id} ref={viewport} tabIndex={0} role="region" aria-label="Galeria de marcas" aria-describedby={`${id}-help`}
-          onKeyDown={(event) => {
-            if (!loop || event.target !== event.currentTarget || (event.key !== "ArrowRight" && event.key !== "ArrowLeft")) return;
-            event.preventDefault();
-            move(event.key === "ArrowRight" ? 1 : -1);
-          }}
-          onClickCapture={(event) => {
-            if (!suppressClick.current || event.detail === 0) return;
-            suppressClick.current = false;
-            event.preventDefault();
-            event.stopPropagation();
-          }}
-          onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerEnd}
-          onPointerCancel={(event) => pointerEnd(event, true)}
+        <div id={id} ref={viewport} tabIndex={0} role="region" aria-label="Vitrine audiovisual de marcas" aria-describedby={`${id}-help`}
+          onKeyDown={(event) => { if (event.target !== event.currentTarget || (event.key !== "ArrowRight" && event.key !== "ArrowLeft")) return; event.preventDefault(); move(event.key === "ArrowRight" ? 1 : -1); }}
+          onClickCapture={(event) => { if (!suppressClick.current || event.detail === 0) return; suppressClick.current = false; event.preventDefault(); event.stopPropagation(); }}
+          onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerEnd} onPointerCancel={(event) => pointerEnd(event, true)}
           onLostPointerCapture={(event) => { if (event.target === event.currentTarget) pointerEnd(event, true); }}
-          onPointerLeave={(event) => { if (!drag.current?.moving) pointerEnd(event, true); }}
-          className={`select-none focus-visible:outline-offset-[-3px] ${loop ? "touch-pan-y overflow-x-clip" : "overflow-x-auto"}`}
+          className="touch-pan-y overflow-x-clip select-none focus-visible:outline-offset-[-3px]"
         >
-          <ul ref={track}
-            style={{ "--brand-media-ratio": mediaRatio } as CSSProperties}
-            className={`relative [--brand-width:min(69cqw,calc((100cqw_-_6rem)_/_1.2))] md:[--brand-width:31cqw] lg:[--brand-width:calc(100cqw_/_3.65)] ${loop ? "grid grid-cols-[minmax(0,1fr)] pt-5 pb-[var(--cover-space,5rem)] [perspective:4400px] [--brand-inset:calc((100cqw_-_var(--brand-width))_/_2)]" : "flex w-max gap-4 px-4"}`}
-          >
+          <ul ref={track} className="relative grid grid-cols-[minmax(0,1fr)] [--brand-width:86cqw] pt-5 pb-9 [perspective:4400px] [--brand-inset:calc((100cqw_-_var(--brand-width))_/_2)] md:[--brand-width:31cqw] lg:[--brand-width:calc(100cqw_/_3.65)]">
             {brands.map((brand, index) => {
-              const central = !loop || index === active;
-              const canPlay = index === active;
-              const initial = index >= Math.ceil(count / 2) ? index - count : index;
-              const distance = Math.min(2, Math.abs(initial));
-              return (
-              <li key={brand.id} data-brand={brand.id} data-centered={central ? "true" : undefined}
-                className={`w-[var(--brand-width)] shrink-0 ${loop ? "relative col-start-1 row-start-1 self-start [z-index:var(--brand-z)] [transform:translate3d(var(--brand-x),var(--brand-drop),var(--brand-depth))]" : ""}`}
-                style={loop ? {
-                  "--brand-x": `calc(var(--brand-width) * ${initial * 0.94} + var(--brand-inset))`,
-                  "--brand-scale": [1.2, 0.95, 0.87][distance],
-                  "--brand-z": 400 - distance * 100,
-                  "--brand-depth": `${distance * -56}px`,
-                  "--brand-drop": `${distance * 18}px`,
-                  "--brand-shadow": distance ? 0.06 : 0.24,
-                } as CSSProperties : undefined}
+              const central = index === active;
+              const videoInWindow = Boolean(brand.video && preloadIds.has(brand.id));
+              const ready = readyIds.has(brand.id);
+              const initial = wrap(index - active + Math.floor(count / 2), count) - Math.floor(count / 2);
+              const initialDistance = Math.min(2, Math.abs(initial));
+              return <li key={brand.id} data-brand={brand.id} data-centered={central ? "true" : undefined}
+                className="relative col-start-1 row-start-1 w-[var(--brand-width)] shrink-0 self-start [transform:translate3d(var(--brand-x),var(--brand-drop),var(--brand-depth))] [z-index:var(--brand-z)]"
+                style={{ "--brand-x": `calc(var(--brand-width) * ${initial * 0.94} + var(--brand-inset))`, "--brand-scale": [1, 0.91, 0.76][initialDistance], "--brand-opacity": [1, 0.7, 0.4][initialDistance], "--brand-z": 400 - initialDistance * 100, "--brand-depth": `${initialDistance * -56}px`, "--brand-drop": `${initialDistance * 18}px`, "--brand-shadow": initialDistance ? 0.04 : 0.2 } as CSSProperties}
               >
-                <div className={loop ? "relative origin-top [scale:var(--brand-scale)]" : undefined}>
-                  <div inert={!central} className={`grid min-w-0 ${loop ? "relative rounded-[3px] [box-shadow:0_22px_42px_rgba(0,0,0,var(--brand-shadow))]" : ""}`}>
-                    {canPlay && brand.mediaType === "instagram" && brand.instagramPost ? (
-                      <InstagramEmbed name={brand.name} post={brand.instagramPost} requestScript={requestInstagram} scriptFailed={instagramFailed} onMeasure={measureMedia} />
-                    ) : canPlay && brand.mediaType === "video" && brand.video ? (
-                      <BrandFilm brand={brand} video={video} />
-                    ) : null}
-                    <BrandCover brand={brand} />
+                <div className="relative origin-top [scale:var(--brand-scale)] [opacity:var(--brand-opacity)]">
+                  <div className="relative grid min-w-0 rounded-[10px] [box-shadow:0_22px_42px_rgba(0,0,0,var(--brand-shadow))]">
+                    <div aria-hidden="true" className="pointer-events-none relative z-10 col-start-1 row-start-1 aspect-[9/16] overflow-hidden rounded-[10px] bg-[#242220]">
+                      {brand.poster && <Image src={brand.poster} alt="" fill sizes="(min-width: 1024px) 28vw, (min-width: 768px) 31vw, 70vw" loading={central ? "eager" : "lazy"} className={`object-cover ${ready && central ? "opacity-0" : "opacity-100"} motion-safe:transition-opacity duration-300`} style={{ objectPosition: brand.objectPosition }} draggable={false} />}
+                      {!brand.poster && <span className="absolute inset-0 grid place-items-center px-4 text-center text-xs text-white/75">Capa indisponível</span>}
+                    </div>
+                    {videoInWindow && brand.video && <ManagedVideo brandId={brand.id} onRelease={releaseReady} data-brand-video={brand.id}
+                      src={brand.video} poster={brand.poster} muted playsInline preload="auto"
+                      aria-label={`Vídeo de ${brand.name}`} tabIndex={-1}
+                      className={`absolute inset-0 z-20 size-full rounded-[10px] object-cover ${ready && central ? "opacity-100" : "opacity-0"} motion-safe:transition-opacity duration-300`}
+                      style={{ objectPosition: brand.objectPosition }} onLoadedData={() => markReady(brand.id)}
+                      onLoadedMetadata={(event) => { if (pendingReset.current === brand.id) { event.currentTarget.currentTime = 0; pendingReset.current = null; } }}
+                      onCanPlay={() => markReady(brand.id)} onPlaying={() => { if (brand.id === activeVideoId) setPlaying(true); }}
+                      onPause={() => { if (brand.id === activeVideoId) setPlaying(false); }} onEnded={() => { if (brand.id === activeVideoId) onEnded(); }}
+                      onTimeUpdate={(event) => { const player = event.currentTarget; const meter = progress.current.get(brand.id); if (meter && player.duration) meter.style.width = `${Math.min(1, player.currentTime / player.duration) * 100}%`; }}
+                      onError={() => releaseReady(brand.id)}
+                    />}
+                    {central && activeVideo && !playing && <div className="pointer-events-none absolute inset-0 z-30 grid place-items-center">
+                      <button type="button" data-cover-play onClick={(event) => { event.stopPropagation(); playPause(); }} aria-label="Reproduzir vídeo"
+                        className="pointer-events-auto grid size-14 place-items-center rounded-full border border-white/75 bg-black/55 text-white shadow-lg backdrop-blur-[2px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+                        <Play size={23} fill="currentColor" aria-hidden="true" />
+                      </button>
+                    </div>}
                   </div>
-                  <p className="flex min-h-11 cursor-grab items-center justify-center px-2 pt-2 text-center text-sm font-medium tracking-wide text-[#404040] sm:text-base">{brand.name}</p>
-                  {!central && (
-                    <button type="button" data-cover-select tabIndex={-1} aria-label={`Centralizar ${brand.name}`}
-                      onClick={() => select(index)} className="absolute inset-0 z-10 cursor-grab active:cursor-grabbing"
-                    />
-                  )}
+                  {!central && <button type="button" data-cover-select tabIndex={-1} aria-label={`Centralizar ${brand.name}`} onClick={() => select(index)} className="absolute inset-0 z-10 cursor-pointer" />}
                 </div>
-              </li>
-              );
+              </li>;
             })}
           </ul>
         </div>
       </div>
-      <p id={`${id}-help`} className="sr-only">{loop ? "Use as setas do teclado para percorrer a galeria." : "Galeria com navegação horizontal."}</p>
+      <div className="mx-auto mt-3 flex w-[min(86cqw,32rem)] items-center justify-between md:w-[31cqw] lg:w-[calc(100cqw_/_3.65)]">
+        <div className="flex min-w-0 items-center gap-2">
+          <p aria-live="polite" className="truncate text-sm font-medium text-[#404040] sm:text-base">{current?.name}</p>
+          {current?.instagramPost && <a href={current.instagramPost} target="_blank" rel="noreferrer" aria-label={`Publicação original de ${current.name}`} className="grid size-8 shrink-0 place-items-center rounded-full text-[#777] hover:bg-[#f4f4f4] hover:text-[#101010] focus-visible:outline-2 focus-visible:outline-[#ff6518]">↗</a>}
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          <button type="button" onClick={playPause} disabled={!activeVideo} aria-label={playing ? "Pausar vídeo" : "Reproduzir vídeo"}
+            className="grid size-11 place-items-center rounded-full border border-[#d9d9d9] bg-white text-[#101010] shadow-sm disabled:cursor-not-allowed disabled:opacity-40 hover:bg-[#f7f7f7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ff6518]">
+            {playing ? <Pause size={18} aria-hidden="true" /> : <Play size={18} aria-hidden="true" />}
+          </button>
+          <button type="button" onClick={() => setSoundEnabled((value) => !value)} disabled={!activeVideo} aria-label={soundEnabled ? "Desativar áudio" : "Ativar áudio"}
+            className="grid size-11 place-items-center rounded-full border border-[#d9d9d9] bg-white text-[#101010] shadow-sm disabled:cursor-not-allowed disabled:opacity-40 hover:bg-[#f7f7f7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ff6518]">
+            {soundEnabled ? <Volume2 size={18} aria-hidden="true" /> : <VolumeX size={18} aria-hidden="true" />}
+          </button>
+        </div>
+      </div>
+      <div className="mx-auto mt-3 flex w-[min(86cqw,32rem)] items-center justify-center gap-2 md:w-[31cqw] lg:w-[calc(100cqw_/_3.65)]" aria-label="Progresso dos vídeos">
+        {videoBrands.map((brand) => (
+          <button key={brand.id} type="button" aria-label={`Ir para ${brand.name}`} aria-current={activeVideoId === brand.id ? "true" : undefined}
+            onClick={() => select(brands.indexOf(brand))} className="group/progress h-8 min-w-7 flex-1 cursor-pointer py-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ff6518]"
+          >
+            <span className="block h-[3px] overflow-hidden rounded-full bg-[#e8e8e8]">
+              <span ref={(node) => { if (node) progress.current.set(brand.id, node); else progress.current.delete(brand.id); }} className="block h-full w-0 rounded-full bg-[#ff6518]" />
+            </span>
+          </button>
+        ))}
+      </div>
+      <p id={`${id}-help`} className="sr-only">Use as setas do teclado, os controles laterais ou arraste horizontalmente para navegar pelas marcas. Os vídeos iniciam sem som quando a vitrine está visível.</p>
     </div>
   );
 }

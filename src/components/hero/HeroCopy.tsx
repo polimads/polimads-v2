@@ -54,7 +54,7 @@ export function HeroCopy() {
       </motion.p>
 
       <motion.div variants={fadeUp} className="mt-8">
-        <ButtonLink href={contactHref} className="max-w-full">
+        <ButtonLink href={contactHref} size="large" className="max-w-full">
           <span className="text-balance">Pronto para dar o START de verdade no digital?</span>
         </ButtonLink>
       </motion.div>

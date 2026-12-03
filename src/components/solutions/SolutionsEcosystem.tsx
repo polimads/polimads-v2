@@ -1,9 +1,9 @@
 "use client";
 
-import { ArrowUpRight } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUpRight } from "lucide-react";
 import { motion } from "motion/react";
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useRef, useState, type KeyboardEvent, type UIEvent } from "react";
 import { solutionsEcosystemId } from "@/config/navigation";
 import { CommercialCTA } from "@/components/ui/CommercialCTA";
 import { SolutionArtwork } from "./SolutionArtwork";
@@ -20,15 +20,54 @@ const positions = [
 
 export function SolutionsEcosystem() {
   const host = useRef<HTMLDivElement>(null);
+  const carousel = useRef<HTMLOListElement>(null);
   const [hovered, setHovered] = useState<number | null>(null);
   const [focused, setFocused] = useState<number | null>(null);
+  const [activeIndex, setActiveIndex] = useState(0);
+
+  const navigateTo = (index: number) => {
+    const track = carousel.current;
+    const item = track?.querySelectorAll<HTMLElement>("[data-solution-node]")[index];
+    if (!track || !item) return;
+
+    const left = item.getBoundingClientRect().left - track.getBoundingClientRect().left + track.scrollLeft;
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    setActiveIndex(index);
+    track.scrollTo({ left, behavior: reducedMotion ? "auto" : "smooth" });
+  };
+
+  const updateActiveIndex = (event: UIEvent<HTMLOListElement>) => {
+    const track = event.currentTarget;
+    const trackLeft = track.getBoundingClientRect().left;
+    let closestIndex = 0;
+    let closestDistance = Number.POSITIVE_INFINITY;
+
+    track.querySelectorAll<HTMLElement>("[data-solution-node]").forEach((item, index) => {
+      const distance = Math.abs(item.getBoundingClientRect().left - trackLeft);
+      if (distance < closestDistance) {
+        closestIndex = index;
+        closestDistance = distance;
+      }
+    });
+    setActiveIndex(closestIndex);
+  };
+
+  const handleCarouselKeyDown = (event: KeyboardEvent<HTMLOListElement>) => {
+    if (event.key === "ArrowLeft" && activeIndex > 0) {
+      event.preventDefault();
+      navigateTo(activeIndex - 1);
+    } else if (event.key === "ArrowRight" && activeIndex < solutionModules.length - 1) {
+      event.preventDefault();
+      navigateTo(activeIndex + 1);
+    }
+  };
 
   return (
     <section id={solutionsEcosystemId} tabIndex={-1} aria-labelledby="solutions-ecosystem-title" className="scroll-mt-16 border-t border-line bg-background">
       <div className="mx-auto w-full max-w-[1440px] px-6 pt-14 pb-12 sm:px-10 sm:pt-18 lg:px-14 lg:pt-22 lg:pb-16 xl:px-20">
         <div className="text-center">
           <p className="text-xs font-medium tracking-[0.19em] text-accent uppercase">O que entregamos</p>
-          <h2 id="solutions-ecosystem-title" className="mt-4 text-balance font-display text-[clamp(1.9rem,4.2vw,4.2rem)] leading-[1.06] font-semibold tracking-[-0.045em] text-[#f3f0ed]">
+          <h2 id="solutions-ecosystem-title" className="mt-4 text-balance font-display text-[clamp(1.9rem,4.2vw,4.2rem)] leading-[1.06] font-semibold tracking-[-0.045em] text-white">
             Cinco soluções. Uma estratégia.
             <span className="mt-1.5 block font-serif leading-[1.02] font-normal tracking-[-0.03em] text-accent italic">O sucesso da sua marca.</span>
           </h2>
@@ -36,9 +75,18 @@ export function SolutionsEcosystem() {
             Conectamos diferentes competências para desenvolver uma operação digital mais eficiente, estruturada e rentável.
           </p>
         </div>
-        <div ref={host} className="relative mt-8 pl-5 sm:mt-10 sm:pl-0 lg:mt-12">
-          <SolutionConnections host={host} active={focused ?? hovered} />
-          <ol className="grid gap-x-5 gap-y-7 sm:grid-cols-4 sm:gap-y-11 lg:grid-cols-6 lg:gap-x-6 lg:gap-y-12">
+        <div ref={host} className="relative mt-8 min-w-0 pl-5 sm:mt-10 sm:pl-0 lg:mt-12">
+          <div className="pointer-events-none absolute inset-0 hidden sm:block">
+            <SolutionConnections host={host} active={focused ?? hovered} />
+          </div>
+          <ol
+            ref={carousel}
+            aria-label="Soluções da Polimads"
+            tabIndex={0}
+            onScroll={updateActiveIndex}
+            onKeyDown={handleCarouselKeyDown}
+            className="solutions-carousel grid min-w-0 gap-x-5 gap-y-7 sm:grid-cols-4 sm:gap-y-11 lg:grid-cols-6 lg:gap-x-6 lg:gap-y-12"
+          >
             {solutionModules.map(({ title, href, features, benefit }, index) => (
               <li key={href} data-solution-node className={`relative min-w-0 sm:col-span-2 ${positions[index]}`}>
                 <motion.div
@@ -59,7 +107,7 @@ export function SolutionsEcosystem() {
                       <span aria-hidden="true" className="pt-1 font-serif text-xl font-normal tracking-wide text-[#ffab80] italic">0{index + 1}</span>
                       <SolutionArtwork index={index} />
                     </div>
-                    <h3 className="mt-1 min-h-[2.75rem] font-display text-lg leading-tight font-semibold text-[#f3f0ed] xl:text-xl">{title}</h3>
+                    <h3 className="mt-1 min-h-[2.75rem] font-display text-lg leading-tight font-semibold text-white xl:text-xl">{title}</h3>
                     <ul className="mt-2 divide-y divide-[#35302d]/75 border-y border-[#35302d]/75 text-sm leading-snug text-muted">
                       {features.map((feature) => <li key={feature} className="py-2">{feature}</li>)}
                     </ul>
@@ -77,7 +125,43 @@ export function SolutionsEcosystem() {
               </li>
             ))}
           </ol>
+          <div className="mt-5 flex items-center justify-center gap-4 sm:hidden" role="group" aria-label="Navegação do carrossel de soluções">
+            <button
+              type="button"
+              aria-label="Solução anterior"
+              disabled={activeIndex === 0}
+              onClick={() => navigateTo(activeIndex - 1)}
+              className="solutions-carousel-control grid size-10 place-items-center rounded-full border border-[#35302d] bg-[#171717] text-white transition-colors motion-reduce:transition-none hover:border-[#80503a] hover:bg-[#202020] disabled:cursor-not-allowed disabled:opacity-35"
+            >
+              <ArrowLeft size={18} aria-hidden="true" />
+            </button>
+            <div className="flex items-center gap-2" role="group" aria-label="Selecionar módulo">
+              {solutionModules.map(({ title }, index) => (
+                <button
+                  key={title}
+                  type="button"
+                  aria-label={`Ir para ${title}`}
+                  aria-pressed={activeIndex === index}
+                  onClick={() => navigateTo(index)}
+                  className="grid h-8 min-w-2 place-items-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF6518]"
+                >
+                  <span aria-hidden="true" className={`solutions-carousel-indicator h-2 rounded-full transition-[width,background-color] duration-300 motion-reduce:transition-none ${activeIndex === index ? "w-6 bg-[#FF6518]" : "w-2 bg-[#77736f]"}`} />
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              aria-label="Próxima solução"
+              disabled={activeIndex === solutionModules.length - 1}
+              onClick={() => navigateTo(activeIndex + 1)}
+              className="solutions-carousel-control grid size-10 place-items-center rounded-full border border-[#35302d] bg-[#171717] text-white transition-colors motion-reduce:transition-none hover:border-[#80503a] hover:bg-[#202020] disabled:cursor-not-allowed disabled:opacity-35"
+            >
+              <ArrowRight size={18} aria-hidden="true" />
+            </button>
+            <span className="sr-only" aria-live="polite">Módulo {activeIndex + 1} de {solutionModules.length}: {solutionModules[activeIndex].title}</span>
+          </div>
           <div className="relative mt-9 text-center sm:mt-12" data-convergence>
+            <div aria-hidden="true" className="absolute -top-9 left-1/2 h-9 w-px -translate-x-1/2 bg-[linear-gradient(180deg,#ff651833,#ff6518a0)] sm:hidden" />
             <div aria-hidden="true" className="mx-auto h-px w-[min(90%,22rem)] bg-[linear-gradient(90deg,transparent,#ff6518a0,transparent)]" />
             <div className="bg-[radial-gradient(ellipse_at_50%_0%,#ff651814,transparent_60%)] px-2 pt-4 pb-2">
               <p className="text-[0.6875rem] font-medium tracking-[0.18em] text-accent uppercase">Um objetivo em comum</p>

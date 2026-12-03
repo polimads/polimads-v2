@@ -6,8 +6,7 @@ type ButtonLinkProps = {
   children: ReactNode;
   className?: string;
   onClick?: () => void;
-  compact?: boolean;
-  variant?: "primary" | "secondary";
+  size?: "compact" | "default" | "large";
 };
 
 export function ButtonLink({
@@ -15,8 +14,7 @@ export function ButtonLink({
   children,
   className = "",
   onClick,
-  compact,
-  variant,
+  size,
 }: ButtonLinkProps) {
-  return <CommercialCTA href={href} onClick={onClick} compact={compact} variant={variant} className={className}>{children}</CommercialCTA>;
+  return <CommercialCTA href={href} onClick={onClick} size={size} className={className}>{children}</CommercialCTA>;
 }

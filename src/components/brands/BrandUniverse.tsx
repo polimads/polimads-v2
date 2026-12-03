@@ -11,11 +11,11 @@ function available<T extends string>(path?: T) {
 const gallery = brands.filter(({ enabled }) => enabled).map((brand: Brand) => ({
   id: brand.id,
   name: brand.name,
-  mediaType: brand.mediaType,
   instagramPost: brand.instagramPost,
+  instagramProfile: brand.instagramProfile,
   objectPosition: brand.objectPosition,
-  video: brand.mediaType === "video" ? available(brand.video) : undefined,
-  poster: brand.poster ?? brand.image,
+  video: available(brand.video),
+  poster: brand.poster,
 }));
 
 export function BrandUniverse() {
@@ -28,7 +28,7 @@ export function BrandUniverse() {
         </h2>
       </div>
       <div className="mt-7 sm:mt-9"><BrandCarousel brands={gallery} /></div>
-      <div className="mx-auto mt-8 flex w-full max-w-[1440px] justify-center px-6 sm:mt-10 sm:px-10">
+      <div className="mx-auto mt-6 flex w-full max-w-[1440px] justify-center px-6 sm:mt-7 sm:px-10">
         <CommercialCTA>Faça parte você também</CommercialCTA>
       </div>
     </section>

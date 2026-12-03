@@ -1,6 +1,4 @@
-import { ArrowUpRight } from "lucide-react";
-import Link from "next/link";
-import { commercialContactHref } from "@/lib/site-config";
+import { CommercialCTA } from "@/components/ui/CommercialCTA";
 import { QuestionAccordion } from "./QuestionAccordion";
 
 const questions = [
@@ -51,9 +49,7 @@ export function FrequentlyAskedQuestions() {
           <QuestionAccordion questions={questions} initialOpen={0} />
           <div className="mt-5 flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-sm">
             <p className="text-muted">Ainda tem alguma dúvida?</p>
-            <Link href={commercialContactHref} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-1.5 font-medium text-[#f3f0ed] hover:text-accent">
-              Vamos conversar sobre a sua marca. <ArrowUpRight className="shrink-0 text-accent" size={15} aria-hidden="true" />
-            </Link>
+            <CommercialCTA className="mt-2 sm:mt-0">Vamos conversar sobre a sua marca.</CommercialCTA>
           </div>
         </div>
       </div>
